@@ -37,7 +37,7 @@ const image=new Image();image.src="data:image/jpeg;base64,$imageData";
 const canvas=document.getElementById('art'),ctx=canvas.getContext('2d',{alpha:false});
 let pixels,started=0,raf=0;
 const digits='0123456789';
-function prepare(){const w=canvas.width,h=canvas.height;const off=document.createElement('canvas');off.width=w;off.height=h;const c=off.getContext('2d');c.drawImage(image,0,0,w,h);pixels=c.getImageData(0,0,w,h).data;play();}
+function prepare(){const w=canvas.width,h=canvas.height;const off=document.createElement('canvas');off.width=w;off.height=h;const c=off.getContext('2d');c.fillStyle='#090812';c.fillRect(0,0,w,h);const scale=Math.min(w/image.width,h/image.height);const dw=image.width*scale,dh=image.height*scale;c.drawImage(image,(w-dw)/2,(h-dh)/2,dw,dh);pixels=c.getImageData(0,0,w,h).data;play();}
 function frame(t){const progress=Math.min(1,(t-started)/4200);ctx.fillStyle='#090812';ctx.fillRect(0,0,canvas.width,canvas.height);
 const cell=8,cols=Math.ceil(canvas.width/cell),rows=Math.ceil(canvas.height/cell);
 ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 8px monospace';
