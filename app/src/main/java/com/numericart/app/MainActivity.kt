@@ -80,6 +80,8 @@ private fun NumericArtApp() {
     var saveMessage by remember { mutableStateOf<String?>(null) }
     var websiteMessage by remember { mutableStateOf<String?>(null) }
     var isExportingWebsite by remember { mutableStateOf(false) }
+    var isExportingVideo by remember { mutableStateOf(false) }
+    var videoMessage by remember { mutableStateOf<String?>(null) }
     var showSaved by remember { mutableStateOf(false) }
     var savedFiles by remember { mutableStateOf<List<File>>(emptyList()) }
     val performSave: () -> Unit = {
@@ -308,6 +310,34 @@ private fun NumericArtApp() {
                 }
                 websiteMessage?.let {
                     Text(it, color = if (it.contains("failed", true)) Color(0xFFFF8A9A) else Lilac, fontSize = 10.sp, modifier = Modifier.padding(top = 7.dp))
+                }
+                OutlinedButton(
+                    onClick = {
+                        val bitmap = numericPortrait
+                        if (bitmap != null && !isExportingVideo) {
+                            scope.launch {
+                                isExportingVideo = true
+                                videoMessage = null
+                                try {
+                                    videoMessage = withContext(Dispatchers.IO) {
+                                        NumericVideoExporter.export(context, bitmap, speed, particles, zoom)
+                                    }
+                                } catch (error: Exception) {
+                                    videoMessage = error.message ?: "MP4 export failed. Please try again."
+                                } finally {
+                                    isExportingVideo = false
+                                }
+                            }
+                        }
+                    },
+                    enabled = numericPortrait != null && !isExportingVideo,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(15.dp)
+                ) {
+                    Text(if (isExportingVideo) "Rendering MP4 video..." else "Create & Download MP4 Video")
+                }
+                videoMessage?.let {
+                    Text(it, color = if (it.contains("failed", true) || it.contains("could not", true)) Color(0xFFFF8A9A) else Lilac, fontSize = 10.sp, modifier = Modifier.padding(top = 7.dp))
                 }
                 saveMessage?.let {
                     Text(it, color = if (it.contains("failed", true) || it.contains("permission", true)) Color(0xFFFF8A9A) else Lilac, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
