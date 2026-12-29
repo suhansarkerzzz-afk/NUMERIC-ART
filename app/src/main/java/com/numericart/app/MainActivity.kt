@@ -67,10 +67,12 @@ private fun NumericArtApp() {
     var particles by remember { mutableStateOf(true) }
     var zoom by remember { mutableStateOf(true) }
     var showSettings by remember { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) {
-        photo = it
-        numericPortrait = null
-        renderError = null
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { selectedUri ->
+        if (selectedUri != null) {
+            photo = selectedUri
+            numericPortrait = null
+            renderError = null
+        }
     }
 
     MaterialTheme(colorScheme = darkColorScheme(background = Ink, surface = Panel, primary = Violet, onBackground = Color.White, onSurface = Color.White, secondary = Lilac)) {
