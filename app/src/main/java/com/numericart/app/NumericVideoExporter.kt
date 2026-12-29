@@ -67,13 +67,13 @@ object NumericVideoExporter {
         val encoder = MediaCodec.createByCodecName(codecInfo.name)
         var muxer: MediaMuxer? = null
         var muxerStarted = false
-        var trackIndex = -1
         var encoderStarted = false
         try {
             encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             encoder.start()
             encoderStarted = true
-            muxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val activeMuxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            muxer = activeMuxer
             val info = MediaCodec.BufferInfo()
             val muxerState = MuxerState()
             val totalFrames = FPS * DURATION_SECONDS
@@ -95,14 +95,14 @@ object NumericVideoExporter {
                     writeYuv(frame, input, colorFormat)
                     val pts = index * 1_000_000L / FPS
                     encoder.queueInputBuffer(inputIndex, 0, input.position(), pts, 0)
-                    drain(encoder, muxer, info, false, muxerState)
+                    drain(encoder, activeMuxer, info, false, muxerState)
                 }
                 val eosIndex = encoder.dequeueInputBuffer(TIMEOUT_US)
                 check(eosIndex >= 0) { "Could not finish the video stream." }
                 encoder.queueInputBuffer(eosIndex, 0, 0, totalFrames * 1_000_000L / FPS, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                 var done = false
                 while (!done) {
-                    done = drain(encoder, muxer, info, true, muxerState)
+                    done = drain(encoder, activeMuxer, info, true, muxerState)
                 }
                 check(muxerState.started && muxerState.trackIndex >= 0) { "The phone could not finalize the MP4 video." }
                 muxerStarted = muxerState.started
