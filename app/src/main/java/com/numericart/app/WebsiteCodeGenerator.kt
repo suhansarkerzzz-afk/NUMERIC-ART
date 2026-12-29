@@ -53,10 +53,17 @@ if(lum<.035)continue;
 const reveal=Math.max(0,Math.min(1,(progress*1.7-(x/cols*.35+y/rows*.65))/.6));
 if(reveal<=0)continue;
 const value=Math.floor(lum*9),glow=Math.round(110+lum*145);
-ctx.fillStyle='rgba(170,'+Math.round(100+lum*100)+',255,'+reveal+')';
-ctx.shadowColor='rgba(146,43,255,'+(reveal*.45)+')';ctx.shadowBlur=2;
-ctx.fillText(digits[value],x*cell+cell/2,y*cell+cell/2);
+ctx.fillStyle='rgba('+styleRgb[0]+','+styleRgb[1]+','+styleRgb[2]+','+reveal+')';
+ctx.shadowColor='rgba('+styleRgb.join(',')+','+(reveal*.65)+')';ctx.shadowBlur=['NEON_GLOW','NEON_LOVE','LOVE_GLOW'].includes(styleKey)?8:2;
+ctx.fillText(digits[Math.min(digits.length-1,Math.floor(lum*(digits.length-1)))],x*cell+cell/2,y*cell+cell/2);
 }}ctx.shadowBlur=0;
+const count=styleKey==='MATRIX_RAIN'||styleKey==='ROSE_RAIN'?70:36;
+for(let i=0;i<count;i++){const phase=(progress*(.55+(i%5)*.13)+i*.173)%1;const x=(i*83+progress*(canvas.width*.48))%canvas.width;const y=(i*127+canvas.height-phase*(canvas.height+90))%canvas.height;
+ctx.fillStyle='rgba('+styleRgb.join(',')+',.78)';ctx.font='15px monospace';
+if(styleKey==='GLITCH_EFFECT'&&i%3===0){ctx.fillRect(0,y,canvas.width,2);}
+else if(styleKey==='PARTICLE_FLOW'){ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill();}
+else{ctx.fillText(digits[i%digits.length],x,y);}
+}
 if(progress<1)raf=requestAnimationFrame(frame);}
 function play(){cancelAnimationFrame(raf);started=performance.now();raf=requestAnimationFrame(frame);}
 image.onload=prepare;
