@@ -247,7 +247,41 @@ private fun NumericArtApp() {
                     Spacer(Modifier.width(8.dp))
                     Text(if (isRendering) "Creating number portrait..." else if (numericPortrait != null) "Regenerate portrait" else "Create number portrait", fontWeight = FontWeight.Bold)
                 }
-                Text("PHOTO TO NUMBER PORTRAIT  •  MP4 EXPORT IN DEVELOPMENT", color = Muted, fontSize = 9.sp, letterSpacing = 0.8.sp, modifier = Modifier.padding(top = 12.dp, bottom = 17.dp))
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                                context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+                            ) savePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) else performSave()
+                        },
+                        enabled = numericPortrait != null && !isSaving,
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape = RoundedCornerShape(15.dp)
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null)
+                        Spacer(Modifier.width(7.dp))
+                        Text(if (isSaving) "Saving..." else "Download", fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                savedFiles = withContext(Dispatchers.IO) { PortraitStorage.listSaved(context) }
+                                showSaved = true
+                            }
+                        },
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape = RoundedCornerShape(15.dp)
+                    ) {
+                        Icon(Icons.Default.Collections, contentDescription = null)
+                        Spacer(Modifier.width(7.dp))
+                        Text("Saved (${savedFiles.size})", fontWeight = FontWeight.Bold)
+                    }
+                }
+                saveMessage?.let {
+                    Text(it, color = if (it.contains("failed", true) || it.contains("permission", true)) Color(0xFFFF8A9A) else Lilac, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
+                }
+                Text("IMAGE DOWNLOAD  •  SAVED PORTRAITS", color = Muted, fontSize = 9.sp, letterSpacing = 0.8.sp, modifier = Modifier.padding(top = 12.dp, bottom = 17.dp))
             }
         }
     }
