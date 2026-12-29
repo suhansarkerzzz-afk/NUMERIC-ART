@@ -44,7 +44,7 @@ ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 8px monospace';
 for(let y=0;y<rows;y++){for(let x=0;x<cols;x++){const px=Math.min(canvas.width-1,x*cell),py=Math.min(canvas.height-1,y*cell),i=(py*canvas.width+px)*4;
 const lum=(pixels[i]*.2126+pixels[i+1]*.7152+pixels[i+2]*.0722)/255;
 if(lum<.035)continue;
-const reveal=Math.max(0,Math.min(1,(progress*1.35-(x/cols*.35+y/rows*.65))/.55));
+const reveal=Math.max(0,Math.min(1,(progress*1.7-(x/cols*.35+y/rows*.65))/.6));
 if(reveal<=0)continue;
 const value=Math.floor(lum*9),glow=Math.round(110+lum*145);
 ctx.fillStyle='rgba(170,'+Math.round(100+lum*100)+',255,'+reveal+')';
