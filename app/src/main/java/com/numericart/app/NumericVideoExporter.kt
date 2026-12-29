@@ -29,8 +29,8 @@ import kotlin.math.pow
  * Work is synchronous by design; callers must run it on Dispatchers.IO.
  */
 object NumericVideoExporter {
-    private const val WIDTH = 480
-    private const val HEIGHT = 592
+    private const val WIDTH = 540
+    private const val HEIGHT = 960
     private const val FPS = 24
     private const val DURATION_SECONDS = 5
     private const val TIMEOUT_US = 10_000L
@@ -137,9 +137,9 @@ object NumericVideoExporter {
         val h = (dst.height() * scale).toInt()
         val left = (WIDTH - w) / 2
         val top = (HEIGHT - h) / 2
-        val clipRight = (WIDTH * reveal).toInt().coerceIn(1, WIDTH)
+        val clipBottom = (HEIGHT * reveal).toInt().coerceIn(1, HEIGHT)
         canvas.save()
-        canvas.clipRect(0, 0, clipRight, HEIGHT)
+        canvas.clipRect(0, 0, WIDTH, clipBottom)
         canvas.drawBitmap(bitmap, src, Rect(left, top, left + w, top + h), paint)
         canvas.restore()
         if (particles) {
@@ -147,7 +147,7 @@ object NumericVideoExporter {
             for (i in 0 until 26) {
                 val x = ((i * 73 + progress * (WIDTH * 0.7f)) % WIDTH)
                 val y = ((i * 97 + sin(progress * 6.28f + i) * 22 + HEIGHT) % HEIGHT)
-                if (x < clipRight) canvas.drawCircle(x, y, if (i % 4 == 0) 2.2f else 1.1f, particlePaint)
+                if (y < clipBottom) canvas.drawCircle(x, y, if (i % 4 == 0) 2.2f else 1.1f, particlePaint)
             }
         }
     }
