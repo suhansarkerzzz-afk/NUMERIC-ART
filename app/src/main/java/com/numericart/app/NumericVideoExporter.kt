@@ -21,6 +21,7 @@ import java.nio.ByteBuffer
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.pow
 
 /**
  * Encodes a short portrait reveal using the platform AVC encoder.
@@ -124,7 +125,8 @@ object NumericVideoExporter {
         progress: Float, speed: Float, particles: Boolean, zoom: Boolean
     ) {
         canvas.drawColor(Color.rgb(7, 6, 14))
-        val reveal = (progress * (0.75f + speed.coerceIn(0f, 1f) * 0.65f)).coerceIn(0.02f, 1f)
+        val exponent = 1.7f - speed.coerceIn(0f, 1f) * 1.1f
+        val reveal = progress.coerceIn(0.02f, 1f).toDouble().pow(exponent.toDouble()).toFloat()
         val scale = if (zoom) 1.12f - 0.12f * progress else 1f
         val w = (WIDTH * scale).toInt()
         val h = (HEIGHT * scale).toInt()
