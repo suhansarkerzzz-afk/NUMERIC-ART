@@ -204,6 +204,7 @@ object NumericVideoExporter {
                 }
                 MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED -> Unit
                 else -> if (status >= 0) {
+                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) info.size = 0
                     val encoded = encoder.getOutputBuffer(status)
                     if (info.size > 0 && encoded != null) {
                         check(state.started && state.trackIndex >= 0) { "Video output started before its format was ready." }
