@@ -323,13 +323,16 @@ private fun NumericArtApp() {
                 OutlinedButton(
                     onClick = {
                         val bitmap = numericPortrait
+                        val renderSpeed = speed
+                        val renderParticles = particles
+                        val renderZoom = zoom
                         if (bitmap != null && !isExportingVideo) {
                             scope.launch {
                                 isExportingVideo = true
                                 videoMessage = null
                                 try {
                                     videoMessage = withContext(Dispatchers.IO) {
-                                        NumericVideoExporter.export(context, bitmap, speed, particles, zoom)
+                                        NumericVideoExporter.export(context, bitmap, renderSpeed, renderParticles, renderZoom)
                                     }
                                 } catch (error: Exception) {
                                     videoMessage = error.message ?: "MP4 export failed. Please try again."
