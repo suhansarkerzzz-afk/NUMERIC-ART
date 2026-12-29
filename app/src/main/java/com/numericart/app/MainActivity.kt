@@ -52,18 +52,38 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun decodeSampledImage(context: android.content.Context, uri: Uri): Bitmap? {
+    val resolver = context.contentResolver
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = 1
+        while (bounds.outWidth / (inSampleSize * 2) >= 1440 && bounds.outHeight / (inSampleSize * 2) >= 1800) {
+            inSampleSize *= 2
+        }
+        inPreferredConfig = Bitmap.Config.ARGB_8888
+    }
+    return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+}
+
 @Composable
 private fun NumericArtApp() {
     var photo by remember { mutableStateOf<Uri?>(null) }
     var numericPortrait by remember { mutableStateOf<Bitmap?>(null) }
     var isRendering by remember { mutableStateOf(false) }
+    var renderError by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var speed by remember { mutableFloatStateOf(0.55f) }
     var density by remember { mutableFloatStateOf(0.78f) }
     var particles by remember { mutableStateOf(true) }
     var zoom by remember { mutableStateOf(true) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { photo = it; numericPortrait = null }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) {
+        photo = it
+        numericPortrait = null
+        renderError = null
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(background = Ink, surface = Panel, primary = Violet, onBackground = Color.White, onSurface = Color.White, secondary = Lilac)) {
         Surface(Modifier.fillMaxSize(), color = Ink) {
@@ -99,6 +119,7 @@ private fun NumericArtApp() {
                         }
                     }
                 }
+                renderError?.let { Text(it, color = Color(0xFFFF8A9A), fontSize = 11.sp, modifier = Modifier.padding(top = 7.dp)) }
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(17.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
                     Icon(Icons.Default.AddPhotoAlternate, null)
@@ -124,16 +145,27 @@ private fun NumericArtApp() {
                 Button(onClick = {
                     val selected = photo
                     if (selected != null && !isRendering) {
+                        val renderDensity = density
                         scope.launch {
                             isRendering = true
-                            numericPortrait = withContext(Dispatchers.IO) {
-                                context.contentResolver.openInputStream(selected)?.use { stream ->
-                                    BitmapFactory.decodeStream(stream)?.let { source ->
-                                        NumericPortraitRenderer.render(source, density).also { if (!source.isRecycled) source.recycle() }
+                            renderError = null
+                            try {
+                                val rendered = withContext(Dispatchers.IO) {
+                                    val source = decodeSampledImage(context, selected)
+                                        ?: error("The selected image could not be opened.")
+                                    try {
+                                        NumericPortraitRenderer.render(source, renderDensity)
+                                    } finally {
+                                        if (!source.isRecycled) source.recycle()
                                     }
                                 }
+                                numericPortrait = rendered
+                            } catch (error: Exception) {
+                                renderError = error.message?.takeIf { it.isNotBlank() }
+                                    ?: "Couldn't create the portrait. Please try another photo."
+                            } finally {
+                                isRendering = false
                             }
-                            isRendering = false
                         }
                     }
                 }, enabled = photo != null && !isRendering, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet, disabledContainerColor = Color(0xFF393044))) {
