@@ -11,24 +11,30 @@ import java.io.File
 import java.io.FileOutputStream
 
 object WebsiteCodeGenerator {
-    fun createHtml(bitmap: Bitmap): String {
+    fun createHtml(bitmap: Bitmap, style: NumericArtStyle = NumericArtStyle.BINARY_PORTRAIT): String {
         require(!bitmap.isRecycled) { "Create a portrait before exporting website code." }
         val output = java.io.ByteArrayOutputStream()
         check(bitmap.compress(Bitmap.CompressFormat.JPEG, 88, output)) { "Could not prepare the portrait image." }
         val imageData = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+        val glyphsJson = org.json.JSONObject.quote(style.glyphs)
+        val styleName = style.title
+        val styleKey = style.name
+        val red = style.red
+        val green = style.green
+        val blue = style.blue
         return """
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NUMERIC ART</title>
+<title>NUMERIC ART — $styleName</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#090812;color:#fff;font:15px system-ui;min-height:100vh;display:grid;place-items:center;padding:20px}
 main{width:min(100%,760px)}h1{letter-spacing:.14em;font-size:clamp(22px,5vw,34px);margin:0 0 8px}p{color:#aaa2b8;margin:0 0 18px}
 canvas{display:block;width:100%;max-height:72vh;object-fit:contain;background:#090812;border:1px solid #58317e;border-radius:18px}
 nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}button{border:0;border-radius:12px;padding:12px 18px;background:#922bff;color:white;font-weight:700}
 button.secondary{background:#282037}small{display:block;color:#aaa2b8;margin-top:12px}
-</style></head><body><main><h1>NUMERIC ART</h1><p>Animated portrait generated from your photo.</p>
+</style></head><body><main><h1>NUMERIC ART</h1><p>$styleName — animated portrait generated from your photo.</p>
 <canvas id="art" width="720" height="900"></canvas>
 <nav><button id="play">Replay animation</button><button class="secondary" id="record">Create video</button></nav>
 <small id="status">Self-contained HTML — no external libraries or server required.</small></main>
@@ -36,7 +42,7 @@ button.secondary{background:#282037}small{display:block;color:#aaa2b8;margin-top
 const image=new Image();image.src="data:image/jpeg;base64,$imageData";
 const canvas=document.getElementById('art'),ctx=canvas.getContext('2d',{alpha:false});
 let pixels,started=0,raf=0;
-const digits='0123456789';
+const digits=$glyphsJson,styleKey='$styleKey',styleRgb=[$red,$green,$blue];
 function prepare(){const w=canvas.width,h=canvas.height;const off=document.createElement('canvas');off.width=w;off.height=h;const c=off.getContext('2d');c.fillStyle='#090812';c.fillRect(0,0,w,h);const scale=Math.min(w/image.width,h/image.height);const dw=image.width*scale,dh=image.height*scale;c.drawImage(image,(w-dw)/2,(h-dh)/2,dw,dh);pixels=c.getImageData(0,0,w,h).data;play();}
 function frame(t){const progress=Math.min(1,(t-started)/4200);ctx.fillStyle='#090812';ctx.fillRect(0,0,canvas.width,canvas.height);
 const cell=8,cols=Math.ceil(canvas.width/cell),rows=Math.ceil(canvas.height/cell);
