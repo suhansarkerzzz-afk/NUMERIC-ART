@@ -140,7 +140,7 @@ private fun NumericArtApp() {
                 SettingSlider("Number density", if (density > .7f) "High" else "Medium", density) { density = it }
                 SettingToggle("Particle effects", particles) { particles = it }
                 SettingToggle("Cinematic zoom", zoom) { zoom = it }
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(12.dp))
                 Button(onClick = {
                     val selected = photo
                     if (selected != null && !isRendering) {
