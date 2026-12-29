@@ -292,7 +292,16 @@ private fun NumericArtApp() {
                                 websiteMessage = null
                                 try {
                                     websiteMessage = withContext(Dispatchers.IO) {
-                                        WebsiteCodeExporter.save(context, WebsiteCodeGenerator.createHtml(bitmap))
+                                        val selectedPhoto = photo
+                                        val source = if (selectedPhoto != null) {
+                                            PhotoDecoder.decode(context, selectedPhoto)
+                                                ?: error("The selected photo could not be opened for website export.")
+                                        } else bitmap
+                                        try {
+                                            WebsiteCodeExporter.save(context, WebsiteCodeGenerator.createHtml(source))
+                                        } finally {
+                                            if (source !== bitmap && !source.isRecycled) source.recycle()
+                                        }
                                     }
                                 } catch (error: Exception) {
                                     websiteMessage = error.message ?: "Website export failed."
