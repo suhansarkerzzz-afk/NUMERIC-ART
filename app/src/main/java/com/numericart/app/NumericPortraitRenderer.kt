@@ -19,7 +19,7 @@ object NumericPortraitRenderer {
     private const val CELL = 7
     private const val BACKGROUND = 0xFF050510.toInt()
 
-    fun render(source: Bitmap, density: Float = 0.9f): Bitmap {
+    fun render(source: Bitmap, density: Float = 0.9f, style: NumericArtStyle = NumericArtStyle.BINARY_PORTRAIT): Bitmap {
         require(!source.isRecycled) { "The selected photo is no longer available. Please choose it again." }
         require(source.width > 0 && source.height > 0) { "The selected photo has invalid dimensions." }
 
@@ -61,15 +61,17 @@ object NumericPortraitRenderer {
                     val contrast = ((luminance - 0.12f) * 1.28f).coerceIn(0f, 1f)
                     val grain = (((row * 37 + col * 19 + row * col * 3) % 17) / 16f - 0.5f) * 0.16f
                     val signal = (contrast + grain).coerceIn(0f, 1f)
-                    val digit = if (signal > 0.42f) "1" else "0"
+                    val glyphIndex = (signal * (style.glyphs.length - 1)).toInt().coerceIn(0, style.glyphs.lastIndex)
+                    val glyph = style.glyphs[glyphIndex].toString()
                     val glow = (0.22f + signal * 0.78f).coerceIn(0f, 1f)
+                    val variation = if (style == NumericArtStyle.GLITCH_EFFECT && (row + col) % 9 == 0) 65 else 0
                     paint.color = Color.rgb(
-                        (45 + 105 * glow).toInt(),
-                        (32 + 80 * glow).toInt(),
-                        (105 + 145 * glow).toInt()
+                        (style.red * glow + variation).toInt().coerceIn(0, 255),
+                        (style.green * glow).toInt().coerceIn(0, 255),
+                        (style.blue * glow + variation / 2).toInt().coerceIn(0, 255)
                     )
                     paint.alpha = (72 + 178 * glow).toInt().coerceIn(0, 255)
-                    canvas.drawText(digit, x, y, paint)
+                    canvas.drawText(glyph, x, y, paint)
                     x += step
                     col++
                 }
