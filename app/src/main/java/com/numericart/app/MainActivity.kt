@@ -367,6 +367,7 @@ private fun NumericArtApp() {
                                     videoMessage = withContext(Dispatchers.IO) {
                                         NumericVideoExporter.export(context, bitmap, renderSpeed, renderParticles, renderZoom)
                                     }
+                                    savedVideos = withContext(Dispatchers.IO) { NumericVideoLibrary.list(context) }
                                 } catch (error: Exception) {
                                     videoMessage = error.message ?: "MP4 export failed. Please try again."
                                 } finally {
