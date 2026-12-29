@@ -1,0 +1,174 @@
+package com.numericart.app
+
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+
+private val Ink = Color(0xFF090812)
+private val Panel = Color(0xFF171326)
+private val Violet = Color(0xFF922BFF)
+private val Lilac = Color(0xFFC58BFF)
+private val Muted = Color(0xFFA9A2B8)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { NumericArtApp() }
+    }
+}
+
+@Composable
+private fun NumericArtApp() {
+    var photo by remember { mutableStateOf<Uri?>(null) }
+    var speed by remember { mutableFloatStateOf(0.55f) }
+    var density by remember { mutableFloatStateOf(0.78f) }
+    var particles by remember { mutableStateOf(true) }
+    var zoom by remember { mutableStateOf(true) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { photo = it }
+
+    MaterialTheme(colorScheme = darkColorScheme(background = Ink, surface = Panel, primary = Violet, onBackground = Color.White, onSurface = Color.White, secondary = Lilac)) {
+        Surface(Modifier.fillMaxSize(), color = Ink) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Violet, Color(0xFF4B19B8)))), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.AutoAwesome, null, tint = Color.White)
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("NUMERIC ART", fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                        Text("CREATE MAGIC WITH NUMBERS", fontSize = 9.sp, color = Muted, letterSpacing = 1.4.sp)
+                    }
+                    IconButton(onClick = {}) { Icon(Icons.Default.Settings, "Settings", tint = Muted) }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Your photo,", fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                        Text("reimagined in digits.", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Lilac)
+                    }
+                    Text("01 / 03", color = Muted, fontSize = 11.sp)
+                }
+                Spacer(Modifier.height(18.dp))
+                Box(Modifier.fillMaxWidth().height(245.dp).clip(RoundedCornerShape(25.dp)).background(Brush.linearGradient(listOf(Color(0xFF24143D), Color(0xFF0D0B17)))).border(1.dp, Color(0xFF58317E), RoundedCornerShape(25.dp)), contentAlignment = Alignment.Center) {
+                    if (photo != null) AsyncImage(model = photo, contentDescription = "Selected photo", modifier = Modifier.fillMaxSize()) else NumericPortraitPlaceholder()
+                    Box(Modifier.align(Alignment.TopStart).padding(13.dp).clip(CircleShape).background(Color(0xAA120D20)).padding(horizontal = 11.dp, vertical = 6.dp)) {
+                        Text(if (photo == null) "DIGITAL PORTRAIT PREVIEW" else "PHOTO SELECTED", fontSize = 9.sp, color = Lilac, letterSpacing = 1.sp)
+                    }
+                    if (photo == null) {
+                        Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Your number portrait appears here", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Upload a clear face photo to begin", color = Muted, fontSize = 10.sp)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(17.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                    Icon(Icons.Default.AddPhotoAlternate, null)
+                    Spacer(Modifier.width(10.dp))
+                    Column(horizontalAlignment = Alignment.Start) {
+                        Text(if (photo == null) "Upload a photo" else "Change photo", fontWeight = FontWeight.Bold)
+                        Text("Choose from your gallery", fontSize = 10.sp, color = Color(0xFFE6D5FF))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Icon(Icons.Default.ChevronRight, null)
+                }
+                Spacer(Modifier.height(19.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Animation settings", fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("CUSTOMIZE", color = Lilac, fontSize = 9.sp, letterSpacing = 1.sp)
+                }
+                Spacer(Modifier.height(9.dp))
+                SettingSlider("Animation speed", if (speed < .35f) "Slow" else if (speed > .7f) "Fast" else "Normal", speed) { speed = it }
+                SettingSlider("Number density", if (density > .7f) "High" else "Medium", density) { density = it }
+                SettingToggle("Particle effects", particles) { particles = it }
+                SettingToggle("Cinematic zoom", zoom) { zoom = it }
+                Spacer(Modifier.weight(1f))
+                Button(onClick = {}, enabled = photo != null, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet, disabledContainerColor = Color(0xFF393044))) {
+                    Icon(Icons.Default.PlayArrow, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Preview animation", fontWeight = FontWeight.Bold)
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 17.dp), horizontalArrangement = Arrangement.SpaceAround) {
+                    BottomItem("Create", true)
+                    BottomItem("My videos", false)
+                    BottomItem("Settings", false)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NumericPortraitPlaceholder() {
+    val transition = rememberInfiniteTransition(label = "portrait")
+    val pulse by transition.animateFloat(0.35f, 0.85f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "pulse")
+    Canvas(Modifier.fillMaxSize()) {
+        val cx = size.width / 2
+        val cy = size.height / 2 - 8.dp.toPx()
+        val radius = size.minDimension * .29f
+        drawCircle(Brush.radialGradient(listOf(Color(0x885E22A8), Color.Transparent), center = Offset(cx, cy), radius = radius * 1.8f), radius * 1.8f, Offset(cx, cy))
+        for (y in -9..9) for (x in -9..9) {
+            val px = cx + x * radius / 9f
+            val py = cy + y * radius / 9f
+            val normalized = (x * x / 90f + y * y / 110f)
+            if (normalized < 1f) drawCircle(Color(0xFFD9B8FF).copy(alpha = (pulse * (1f - normalized * .55f)).coerceIn(.15f, .9f)), 1.1.dp.toPx(), Offset(px, py))
+        }
+        drawCircle(Color(0xFFB978FF).copy(alpha = pulse), radius, Offset(cx, cy), style = Stroke(1.dp.toPx()))
+    }
+}
+
+@Composable
+private fun SettingSlider(label: String, valueLabel: String, value: Float, onValue: (Float) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(valueLabel, color = Lilac, fontSize = 11.sp)
+        }
+        Slider(value = value, onValueChange = onValue, colors = SliderDefaults.colors(thumbColor = Lilac, activeTrackColor = Violet, inactiveTrackColor = Color(0xFF393044)))
+    }
+}
+
+@Composable
+private fun SettingToggle(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().height(39.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChecked, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Violet))
+    }
+}
+
+@Composable
+private fun BottomItem(label: String, selected: Boolean) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.width(38.dp).height(3.dp).clip(CircleShape).background(if (selected) Violet else Color.Transparent))
+        Spacer(Modifier.height(7.dp))
+        Text(label, color = if (selected) Lilac else Muted, fontSize = 10.sp)
+    }
+}
