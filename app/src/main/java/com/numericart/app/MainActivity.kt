@@ -79,13 +79,25 @@ private fun NumericArtApp() {
     var density by remember { mutableFloatStateOf(0.78f) }
     var particles by remember { mutableStateOf(true) }
     var zoom by remember { mutableStateOf(true) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) {
+    var showSettings by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) {
         photo = it
         numericPortrait = null
         renderError = null
     }
 
     MaterialTheme(colorScheme = darkColorScheme(background = Ink, surface = Panel, primary = Violet, onBackground = Color.White, onSurface = Color.White, secondary = Lilac)) {
+        if (showSettings) {
+            AlertDialog(
+                onDismissRequest = { showSettings = false },
+                title = { Text("Animation settings") },
+                text = { Text("Adjust speed, number density, particle effects and cinematic zoom on the main screen. MP4 export is not available yet.") },
+                confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Done") } },
+                containerColor = Panel,
+                titleContentColor = Color.White,
+                textContentColor = Muted
+            )
+        }
         Surface(Modifier.fillMaxSize(), color = Ink) {
             Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 22.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -97,7 +109,7 @@ private fun NumericArtApp() {
                         Text("NUMERIC ART", fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
                         Text("CREATE MAGIC WITH NUMBERS", fontSize = 9.sp, color = Muted, letterSpacing = 1.4.sp)
                     }
-                    IconButton(onClick = {}) { Icon(Icons.Default.Settings, "Settings", tint = Muted) }
+                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, "Settings", tint = Muted) }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f)) {
@@ -121,7 +133,7 @@ private fun NumericArtApp() {
                 }
                 renderError?.let { Text(it, color = Color(0xFFFF8A9A), fontSize = 11.sp, modifier = Modifier.padding(top = 7.dp)) }
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(17.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                Button(onClick = { picker.launch(ActivityResultContracts.PickVisualMedia.ImageOnly) }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(17.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
                     Icon(Icons.Default.AddPhotoAlternate, null)
                     Spacer(Modifier.width(10.dp))
                     Column(horizontalAlignment = Alignment.Start) {
@@ -173,11 +185,7 @@ private fun NumericArtApp() {
                     Spacer(Modifier.width(8.dp))
                     Text(if (isRendering) "Creating number portrait..." else if (numericPortrait != null) "Regenerate portrait" else "Create number portrait", fontWeight = FontWeight.Bold)
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 17.dp), horizontalArrangement = Arrangement.SpaceAround) {
-                    BottomItem("Create", true)
-                    BottomItem("My videos", false)
-                    BottomItem("Settings", false)
-                }
+                Text("PHOTO TO NUMBER PORTRAIT  •  MP4 EXPORT IN DEVELOPMENT", color = Muted, fontSize = 9.sp, letterSpacing = 0.8.sp, modifier = Modifier.padding(top = 12.dp, bottom = 17.dp))
             }
         }
     }
