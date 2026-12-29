@@ -79,11 +79,17 @@ object NumericVideoExporter {
             val muxerState = MuxerState()
             val totalFrames = FPS * DURATION_SECONDS
             val frame = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
-            val scaled = Bitmap.createScaledBitmap(source, WIDTH, HEIGHT, true)
+            val fitScale = min(WIDTH.toFloat() / source.width, HEIGHT.toFloat() / source.height)
+            val fitWidth = max(1, (source.width * fitScale).toInt())
+            val fitHeight = max(1, (source.height * fitScale).toInt())
+            val scaled = Bitmap.createScaledBitmap(source, fitWidth, fitHeight, true)
             val canvas = Canvas(frame)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             val sourceRect = Rect(0, 0, scaled.width, scaled.height)
-            val destination = Rect(0, 0, WIDTH, HEIGHT)
+            val destination = Rect(
+                (WIDTH - scaled.width) / 2, (HEIGHT - scaled.height) / 2,
+                (WIDTH + scaled.width) / 2, (HEIGHT + scaled.height) / 2
+            )
             try {
                 for (index in 0 until totalFrames) {
                     val progress = index.toFloat() / (totalFrames - 1).coerceAtLeast(1)
@@ -128,8 +134,8 @@ object NumericVideoExporter {
         val exponent = 1.7f - speed.coerceIn(0f, 1f) * 1.1f
         val reveal = progress.coerceIn(0.02f, 1f).toDouble().pow(exponent.toDouble()).toFloat()
         val scale = if (zoom) 1.12f - 0.12f * progress else 1f
-        val w = (WIDTH * scale).toInt()
-        val h = (HEIGHT * scale).toInt()
+        val w = (dst.width() * scale).toInt()
+        val h = (dst.height() * scale).toInt()
         val left = (WIDTH - w) / 2
         val top = (HEIGHT - h) / 2
         val clipRight = (WIDTH * reveal).toInt().coerceIn(1, WIDTH)
