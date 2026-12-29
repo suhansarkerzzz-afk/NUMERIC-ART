@@ -21,6 +21,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -73,6 +75,7 @@ private fun NumericArtApp() {
     val scope = rememberCoroutineScope()
     var speed by remember { mutableFloatStateOf(0.55f) }
     var density by remember { mutableFloatStateOf(0.78f) }
+    var selectedStyle by remember { mutableStateOf(NumericArtStyle.BINARY_PORTRAIT) }
     var particles by remember { mutableStateOf(true) }
     var zoom by remember { mutableStateOf(true) }
     var showSettings by remember { mutableStateOf(false) }
@@ -245,6 +248,32 @@ private fun NumericArtApp() {
                 }
                 Spacer(Modifier.height(19.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Choose your style", fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("12 EFFECTS", color = Lilac, fontSize = 9.sp, letterSpacing = 1.sp)
+                }
+                Spacer(Modifier.height(9.dp))
+                Text("DIGITAL & NUMERIC", color = Muted, fontSize = 9.sp, letterSpacing = 1.1.sp, modifier = Modifier.fillMaxWidth())
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+                    items(NumericArtStyle.entries.filter { !it.romantic }) { style ->
+                        FilterChip(
+                            selected = selectedStyle == style,
+                            onClick = { selectedStyle = style; numericPortrait = null },
+                            label = { Text(style.title, fontSize = 11.sp) }
+                        )
+                    }
+                }
+                Text("LOVE & ROMANTIC ❤️", color = Lilac, fontSize = 9.sp, letterSpacing = 1.1.sp, modifier = Modifier.fillMaxWidth())
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+                    items(NumericArtStyle.entries.filter { it.romantic }) { style ->
+                        FilterChip(
+                            selected = selectedStyle == style,
+                            onClick = { selectedStyle = style; numericPortrait = null },
+                            label = { Text(style.title, fontSize = 11.sp) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Animation settings", fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Text("CUSTOMIZE", color = Lilac, fontSize = 9.sp, letterSpacing = 1.sp)
                 }
@@ -258,6 +287,7 @@ private fun NumericArtApp() {
                     val selected = photo
                     if (selected != null && !isRendering) {
                         val renderDensity = density
+                        val renderStyle = selectedStyle
                         scope.launch {
                             isRendering = true
                             renderError = null
@@ -266,7 +296,7 @@ private fun NumericArtApp() {
                                     val source = PhotoDecoder.decode(context, selected)
                                         ?: error("The selected image could not be opened.")
                                     try {
-                                        NumericPortraitRenderer.render(source, renderDensity)
+                                        NumericPortraitRenderer.render(source, renderDensity, renderStyle)
                                     } finally {
                                         if (!source.isRecycled) source.recycle()
                                     }
@@ -402,7 +432,7 @@ private fun NumericArtApp() {
                 saveMessage?.let {
                     Text(it, color = if (it.contains("failed", true) || it.contains("permission", true)) Color(0xFFFF8A9A) else Lilac, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
                 }
-                Text("IMAGE DOWNLOAD  •  SAVED PORTRAITS", color = Muted, fontSize = 9.sp, letterSpacing = 0.8.sp, modifier = Modifier.padding(top = 12.dp, bottom = 17.dp))
+                Text("STYLE: ${selectedStyle.title.uppercase()}  •  IMAGE DOWNLOAD  •  SAVED PORTRAITS", color = Muted, fontSize = 9.sp, letterSpacing = 0.8.sp, modifier = Modifier.padding(top = 12.dp, bottom = 17.dp))
             }
         }
     }
