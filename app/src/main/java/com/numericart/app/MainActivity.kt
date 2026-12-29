@@ -1,5 +1,7 @@
 package com.numericart.app
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -31,7 +33,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Ink = Color(0xFF090812)
 private val Panel = Color(0xFF171326)
@@ -49,11 +55,15 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun NumericArtApp() {
     var photo by remember { mutableStateOf<Uri?>(null) }
+    var numericPortrait by remember { mutableStateOf<Bitmap?>(null) }
+    var isRendering by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var speed by remember { mutableFloatStateOf(0.55f) }
     var density by remember { mutableFloatStateOf(0.78f) }
     var particles by remember { mutableStateOf(true) }
     var zoom by remember { mutableStateOf(true) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { photo = it }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { photo = it; numericPortrait = null }
 
     MaterialTheme(colorScheme = darkColorScheme(background = Ink, surface = Panel, primary = Violet, onBackground = Color.White, onSurface = Color.White, secondary = Lilac)) {
         Surface(Modifier.fillMaxSize(), color = Ink) {
@@ -78,9 +88,9 @@ private fun NumericArtApp() {
                 }
                 Spacer(Modifier.height(18.dp))
                 Box(Modifier.fillMaxWidth().height(245.dp).clip(RoundedCornerShape(25.dp)).background(Brush.linearGradient(listOf(Color(0xFF24143D), Color(0xFF0D0B17)))).border(1.dp, Color(0xFF58317E), RoundedCornerShape(25.dp)), contentAlignment = Alignment.Center) {
-                    if (photo != null) AsyncImage(model = photo, contentDescription = "Selected photo", modifier = Modifier.fillMaxSize()) else NumericPortraitPlaceholder()
+                    if (numericPortrait != null) AsyncImage(model = numericPortrait, contentDescription = "Numeric portrait preview", modifier = Modifier.fillMaxSize()) else if (photo != null) AsyncImage(model = photo, contentDescription = "Selected photo", modifier = Modifier.fillMaxSize()) else NumericPortraitPlaceholder()
                     Box(Modifier.align(Alignment.TopStart).padding(13.dp).clip(CircleShape).background(Color(0xAA120D20)).padding(horizontal = 11.dp, vertical = 6.dp)) {
-                        Text(if (photo == null) "DIGITAL PORTRAIT PREVIEW" else "PHOTO SELECTED", fontSize = 9.sp, color = Lilac, letterSpacing = 1.sp)
+                        Text(if (numericPortrait != null) "NUMBER PORTRAIT READY" else if (photo == null) "DIGITAL PORTRAIT PREVIEW" else "PHOTO SELECTED", fontSize = 9.sp, color = Lilac, letterSpacing = 1.sp)
                     }
                     if (photo == null) {
                         Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -111,10 +121,25 @@ private fun NumericArtApp() {
                 SettingToggle("Particle effects", particles) { particles = it }
                 SettingToggle("Cinematic zoom", zoom) { zoom = it }
                 Spacer(Modifier.weight(1f))
-                Button(onClick = {}, enabled = photo != null, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet, disabledContainerColor = Color(0xFF393044))) {
+                Button(onClick = {
+                    val selected = photo
+                    if (selected != null && !isRendering) {
+                        scope.launch {
+                            isRendering = true
+                            numericPortrait = withContext(Dispatchers.IO) {
+                                context.contentResolver.openInputStream(selected)?.use { stream ->
+                                    BitmapFactory.decodeStream(stream)?.let { source ->
+                                        NumericPortraitRenderer.render(source, density).also { if (!source.isRecycled) source.recycle() }
+                                    }
+                                }
+                            }
+                            isRendering = false
+                        }
+                    }
+                }, enabled = photo != null && !isRendering, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet, disabledContainerColor = Color(0xFF393044))) {
                     Icon(Icons.Default.PlayArrow, null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Preview animation", fontWeight = FontWeight.Bold)
+                    Text(if (isRendering) "Creating number portrait..." else if (numericPortrait != null) "Regenerate portrait" else "Create number portrait", fontWeight = FontWeight.Bold)
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 17.dp), horizontalArrangement = Arrangement.SpaceAround) {
                     BottomItem("Create", true)
