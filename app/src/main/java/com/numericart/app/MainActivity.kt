@@ -84,6 +84,8 @@ private fun NumericArtApp() {
     var videoMessage by remember { mutableStateOf<String?>(null) }
     var showSaved by remember { mutableStateOf(false) }
     var savedFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+    var showSavedVideos by remember { mutableStateOf(false) }
+    var savedVideos by remember { mutableStateOf<List<SavedNumericVideo>>(emptyList()) }
     val performSave: () -> Unit = {
         val bitmapToSave = numericPortrait
         if (bitmapToSave != null && !isSaving) {
@@ -149,6 +151,37 @@ private fun NumericArtApp() {
                     }
                 },
                 confirmButton = { TextButton(onClick = { showSaved = false }) { Text("Close") } },
+                containerColor = Panel,
+                titleContentColor = Color.White,
+                textContentColor = Muted
+            )
+        }
+        if (showSavedVideos) {
+            AlertDialog(
+                onDismissRequest = { showSavedVideos = false },
+                title = { Text("Saved videos") },
+                text = {
+                    if (savedVideos.isEmpty()) {
+                        Text("No NUMERIC ART videos yet. Create an MP4 to see it here.", color = Muted)
+                    } else {
+                        Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                            savedVideos.forEach { video ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable {
+                                        runCatching { NumericVideoLibrary.open(context, video) }
+                                            .onFailure { videoMessage = it.message ?: "Could not open this video." }
+                                    }.padding(vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Lilac, modifier = Modifier.size(34.dp))
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(video.name, color = Color.White, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showSavedVideos = false }) { Text("Close") } },
                 containerColor = Panel,
                 titleContentColor = Color.White,
                 textContentColor = Muted
@@ -350,6 +383,20 @@ private fun NumericArtApp() {
                 }
                 videoMessage?.let {
                     Text(it, color = if (it.contains("failed", true) || it.contains("could not", true)) Color(0xFFFF8A9A) else Lilac, fontSize = 10.sp, modifier = Modifier.padding(top = 7.dp))
+                }
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            savedVideos = withContext(Dispatchers.IO) { NumericVideoLibrary.list(context) }
+                            showSavedVideos = true
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(15.dp)
+                ) {
+                    Icon(Icons.Default.Collections, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Saved Videos (${savedVideos.size})")
                 }
                 saveMessage?.let {
                     Text(it, color = if (it.contains("failed", true) || it.contains("permission", true)) Color(0xFFFF8A9A) else Lilac, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
