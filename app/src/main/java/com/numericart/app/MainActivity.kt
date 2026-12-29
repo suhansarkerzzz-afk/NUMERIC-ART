@@ -1,7 +1,6 @@
 package com.numericart.app
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -52,20 +51,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun decodeSampledImage(context: android.content.Context, uri: Uri): Bitmap? {
-    val resolver = context.contentResolver
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-    val options = BitmapFactory.Options().apply {
-        inSampleSize = 1
-        while (bounds.outWidth / (inSampleSize * 2) >= 1440 && bounds.outHeight / (inSampleSize * 2) >= 1800) {
-            inSampleSize *= 2
-        }
-        inPreferredConfig = Bitmap.Config.ARGB_8888
-    }
-    return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-}
 
 @Composable
 private fun NumericArtApp() {
@@ -163,7 +148,7 @@ private fun NumericArtApp() {
                             renderError = null
                             try {
                                 val rendered = withContext(Dispatchers.IO) {
-                                    val source = decodeSampledImage(context, selected)
+                                    val source = PhotoDecoder.decode(context, selected)
                                         ?: error("The selected image could not be opened.")
                                     try {
                                         NumericPortraitRenderer.render(source, renderDensity)
