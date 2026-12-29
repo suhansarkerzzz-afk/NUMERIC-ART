@@ -8,6 +8,7 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 
 /**
  * Renders a tall, dense binary portrait inspired by the supplied reference.
@@ -58,19 +59,22 @@ object NumericPortraitRenderer {
                     val color = pixels[px]
                     val luminance = (Color.red(color) * 0.2126f +
                         Color.green(color) * 0.7152f + Color.blue(color) * 0.0722f) / 255f
-                    val contrast = ((luminance - 0.12f) * 1.28f).coerceIn(0f, 1f)
-                    val grain = (((row * 37 + col * 19 + row * col * 3) % 17) / 16f - 0.5f) * 0.16f
+                    // Lift shadows and expand mid-tones so ordinary phone photos remain
+                    // recognizable after conversion to a dark numeric-art canvas.
+                    val normalized = ((luminance - 0.035f) / 0.78f).coerceIn(0f, 1f)
+                    val contrast = normalized.toDouble().pow(0.72).toFloat()
+                    val grain = (((row * 37 + col * 19 + row * col * 3) % 17) / 16f - 0.5f) * 0.08f
                     val signal = (contrast + grain).coerceIn(0f, 1f)
                     val glyphIndex = (signal * (style.glyphs.length - 1)).toInt().coerceIn(0, style.glyphs.lastIndex)
                     val glyph = style.glyphs[glyphIndex].toString()
-                    val glow = (0.22f + signal * 0.78f).coerceIn(0f, 1f)
+                    val glow = (0.62f + signal * 0.38f).coerceIn(0f, 1f)
                     val variation = if (style == NumericArtStyle.GLITCH_EFFECT && (row + col) % 9 == 0) 65 else 0
                     paint.color = Color.rgb(
                         (style.red * glow + variation).toInt().coerceIn(0, 255),
                         (style.green * glow).toInt().coerceIn(0, 255),
                         (style.blue * glow + variation / 2).toInt().coerceIn(0, 255)
                     )
-                    paint.alpha = (72 + 178 * glow).toInt().coerceIn(0, 255)
+                    paint.alpha = (190 + 65 * signal).toInt().coerceIn(0, 255)
                     canvas.drawText(glyph, x, y, paint)
                     x += step
                     col++
