@@ -78,6 +78,8 @@ private fun NumericArtApp() {
     var showSettings by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var saveMessage by remember { mutableStateOf<String?>(null) }
+    var websiteMessage by remember { mutableStateOf<String?>(null) }
+    var isExportingWebsite by remember { mutableStateOf(false) }
     var showSaved by remember { mutableStateOf(false) }
     var savedFiles by remember { mutableStateOf<List<File>>(emptyList()) }
     val performSave: () -> Unit = {
@@ -278,6 +280,34 @@ private fun NumericArtApp() {
                         Spacer(Modifier.width(7.dp))
                         Text("Saved (${savedFiles.size})", fontWeight = FontWeight.Bold)
                     }
+                }
+                OutlinedButton(
+                    onClick = {
+                        val bitmap = numericPortrait
+                        if (bitmap != null && !isExportingWebsite) {
+                            scope.launch {
+                                isExportingWebsite = true
+                                websiteMessage = null
+                                try {
+                                    websiteMessage = withContext(Dispatchers.IO) {
+                                        WebsiteCodeExporter.save(context, WebsiteCodeGenerator.createHtml(bitmap))
+                                    }
+                                } catch (error: Exception) {
+                                    websiteMessage = error.message ?: "Website export failed."
+                                } finally {
+                                    isExportingWebsite = false
+                                }
+                            }
+                        }
+                    },
+                    enabled = numericPortrait != null && !isExportingWebsite,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(15.dp)
+                ) {
+                    Text(if (isExportingWebsite) "Creating website..." else "Export Website Code (HTML)")
+                }
+                websiteMessage?.let {
+                    Text(it, color = if (it.contains("failed", true)) Color(0xFFFF8A9A) else Lilac, fontSize = 10.sp, modifier = Modifier.padding(top = 7.dp))
                 }
                 saveMessage?.let {
                     Text(it, color = if (it.contains("failed", true) || it.contains("permission", true)) Color(0xFFFF8A9A) else Lilac, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
