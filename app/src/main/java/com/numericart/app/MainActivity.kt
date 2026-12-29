@@ -361,7 +361,7 @@ private fun NumericArtApp() {
                                                 ?: error("The selected photo could not be opened for website export.")
                                         } else bitmap
                                         try {
-                                            WebsiteCodeExporter.save(context, WebsiteCodeGenerator.createHtml(source))
+                                            WebsiteCodeExporter.save(context, WebsiteCodeGenerator.createHtml(source, selectedStyle))
                                         } finally {
                                             if (source !== bitmap && !source.isRecycled) source.recycle()
                                         }
@@ -389,13 +389,14 @@ private fun NumericArtApp() {
                         val renderSpeed = speed
                         val renderParticles = particles
                         val renderZoom = zoom
+                        val renderStyle = selectedStyle
                         if (bitmap != null && !isExportingVideo) {
                             scope.launch {
                                 isExportingVideo = true
                                 videoMessage = null
                                 try {
                                     videoMessage = withContext(Dispatchers.IO) {
-                                        NumericVideoExporter.export(context, bitmap, renderSpeed, renderParticles, renderZoom)
+                                        NumericVideoExporter.export(context, bitmap, renderSpeed, renderParticles, renderZoom, renderStyle)
                                     }
                                     savedVideos = withContext(Dispatchers.IO) { NumericVideoLibrary.list(context) }
                                 } catch (error: Exception) {
