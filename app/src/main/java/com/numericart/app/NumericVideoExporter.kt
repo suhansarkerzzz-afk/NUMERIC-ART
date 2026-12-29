@@ -146,12 +146,34 @@ object NumericVideoExporter {
         canvas.clipRect(0, 0, WIDTH, clipBottom)
         canvas.drawBitmap(bitmap, src, Rect(left, top, left + w, top + h), paint)
         canvas.restore()
-        if (particles) {
-            val particlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(190, 130, 255); alpha = 170 }
-            for (i in 0 until 26) {
-                val x = ((i * 73 + progress * (WIDTH * 0.7f)) % WIDTH)
-                val y = ((i * 97 + sin(progress * 6.28f + i) * 22 + HEIGHT) % HEIGHT)
-                if (y < clipBottom) canvas.drawCircle(x, y, if (i % 4 == 0) 2.2f else 1.1f, particlePaint)
+
+        // A moving violet scan beam makes the binary portrait visibly animate after reveal.
+        val scanY = (progress * (HEIGHT + 120f) - 60f)
+        val scanPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(190, 135, 255)
+            alpha = 105
+            strokeWidth = 2.2f
+        }
+        if (scanY in 0f..HEIGHT.toFloat()) {
+            canvas.drawRect(0f, scanY - 9f, WIDTH.toFloat(), scanY + 9f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(105, 55, 180); alpha = 24 })
+            canvas.drawLine(0f, scanY, WIDTH.toFloat(), scanY, scanPaint)
+        }
+
+        // Small binary sparks drift independently over the still portrait.
+        val sparkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(195, 150, 255)
+            textSize = 11f
+            typeface = android.graphics.Typeface.MONOSPACE
+            alpha = 185
+        }
+        val sparkCount = if (particles) 44 else 18
+        for (i in 0 until sparkCount) {
+            val x = ((i * 83 + progress * (WIDTH * (0.35f + (i % 3) * 0.12f))) % WIDTH)
+            val y = ((i * 127 + HEIGHT - progress * (HEIGHT + 80f)) % HEIGHT)
+            if (y < clipBottom) {
+                if (i % 2 == 0) canvas.drawText(if (i % 4 == 0) "1" else "0", x, y, sparkPaint)
+                else canvas.drawCircle(x, y, if (i % 4 == 1) 2.2f else 1.1f, scanPaint)
             }
         }
     }
