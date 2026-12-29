@@ -15,6 +15,7 @@ import android.media.MediaMuxer
 import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
+import android.os.SystemClock
 import android.provider.MediaStore
 import java.io.File
 import java.nio.ByteBuffer
@@ -94,8 +95,7 @@ object NumericVideoExporter {
                 for (index in 0 until totalFrames) {
                     val progress = index.toFloat() / (totalFrames - 1).coerceAtLeast(1)
                     drawFrame(canvas, scaled, sourceRect, destination, paint, progress, speed, particles, zoom)
-                    val inputIndex = encoder.dequeueInputBuffer(TIMEOUT_US)
-                    check(inputIndex >= 0) { "Video encoder is busy. Please try again." }
+                    val inputIndex = awaitInputBuffer(encoder, activeMuxer, info, muxerState)
                     val input = encoder.getInputBuffer(inputIndex)
                         ?: error("Video encoder did not provide an input buffer.")
                     input.clear()
@@ -104,8 +104,7 @@ object NumericVideoExporter {
                     encoder.queueInputBuffer(inputIndex, 0, input.position(), pts, 0)
                     drain(encoder, activeMuxer, info, false, muxerState)
                 }
-                val eosIndex = encoder.dequeueInputBuffer(TIMEOUT_US)
-                check(eosIndex >= 0) { "Could not finish the video stream." }
+                val eosIndex = awaitInputBuffer(encoder, activeMuxer, info, muxerState)
                 encoder.queueInputBuffer(eosIndex, 0, 0, totalFrames * 1_000_000L / FPS, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                 var done = false
                 while (!done) {
@@ -194,6 +193,18 @@ object NumericVideoExporter {
     }
 
     private data class MuxerState(var trackIndex: Int = -1, var started: Boolean = false)
+
+    private fun awaitInputBuffer(
+        encoder: MediaCodec, muxer: MediaMuxer, info: MediaCodec.BufferInfo, state: MuxerState
+    ): Int {
+        val deadline = SystemClock.elapsedRealtime() + 15_000L
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val index = encoder.dequeueInputBuffer(TIMEOUT_US)
+            if (index >= 0) return index
+            drain(encoder, muxer, info, false, state)
+        }
+        error("Video encoder timed out while preparing a frame. Please try again.")
+    }
 
     private fun drain(
         encoder: MediaCodec, muxer: MediaMuxer, info: MediaCodec.BufferInfo,
