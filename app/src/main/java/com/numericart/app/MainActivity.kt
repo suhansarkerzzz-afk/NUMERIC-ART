@@ -108,6 +108,47 @@ private fun NumericArtApp() {
     }
 
     MaterialTheme(colorScheme = darkColorScheme(background = Ink, surface = Panel, primary = Violet, onBackground = Color.White, onSurface = Color.White, secondary = Lilac)) {
+        if (showSaved) {
+            AlertDialog(
+                onDismissRequest = { showSaved = false },
+                title = { Text("Saved portraits") },
+                text = {
+                    if (savedFiles.isEmpty()) {
+                        Text("No saved portraits yet. Create a number portrait and tap Download.", color = Muted)
+                    } else {
+                        Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                            savedFiles.forEach { file ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable {
+                                        scope.launch {
+                                            val restored = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(file.absolutePath) }
+                                            if (restored != null) {
+                                                numericPortrait = restored
+                                                photo = null
+                                                showSaved = false
+                                                saveMessage = "Opened saved portrait"
+                                            }
+                                        }
+                                    }.padding(vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    AsyncImage(model = file, contentDescription = "Saved number portrait", modifier = Modifier.size(58.dp).clip(RoundedCornerShape(9.dp)))
+                                    Spacer(Modifier.width(12.dp))
+                                    Column {
+                                        Text("Number portrait", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                        Text(file.name, color = Muted, fontSize = 9.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showSaved = false }) { Text("Close") } },
+                containerColor = Panel,
+                titleContentColor = Color.White,
+                textContentColor = Muted
+            )
+        }
         if (showSettings) {
             AlertDialog(
                 onDismissRequest = { showSettings = false },
