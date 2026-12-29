@@ -286,13 +286,13 @@ private fun NumericArtApp() {
                 OutlinedButton(
                     onClick = {
                         val bitmap = numericPortrait
+                        val selectedPhoto = photo
                         if (bitmap != null && !isExportingWebsite) {
                             scope.launch {
                                 isExportingWebsite = true
                                 websiteMessage = null
                                 try {
                                     websiteMessage = withContext(Dispatchers.IO) {
-                                        val selectedPhoto = photo
                                         val source = if (selectedPhoto != null) {
                                             PhotoDecoder.decode(context, selectedPhoto)
                                                 ?: error("The selected photo could not be opened for website export.")
