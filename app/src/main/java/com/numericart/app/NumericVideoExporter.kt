@@ -35,10 +35,10 @@ object NumericVideoExporter {
     private const val DURATION_SECONDS = 5
     private const val TIMEOUT_US = 10_000L
 
-    fun export(context: Context, portrait: Bitmap, speed: Float, particles: Boolean, zoom: Boolean): String {
+    fun export(context: Context, portrait: Bitmap, speed: Float, particles: Boolean, zoom: Boolean, style: NumericArtStyle = NumericArtStyle.BINARY_PORTRAIT): String {
         require(!portrait.isRecycled) { "Create a number portrait before exporting video." }
         val output = File(context.cacheDir, "numeric_art_${System.currentTimeMillis()}.mp4")
-        encode(portrait, output, speed, particles, zoom)
+        encode(portrait, output, speed, particles, zoom, style)
         try {
             publish(context, output)
             return "MP4 saved to Movies/NUMERIC ART"
@@ -47,7 +47,7 @@ object NumericVideoExporter {
         }
     }
 
-    private fun encode(source: Bitmap, output: File, speed: Float, particles: Boolean, zoom: Boolean) {
+    private fun encode(source: Bitmap, output: File, speed: Float, particles: Boolean, zoom: Boolean, style: NumericArtStyle) {
         val codecInfo = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull { info ->
             info.isEncoder && info.supportedTypes.any { it.equals("video/avc", true) } &&
                 info.getCapabilitiesForType("video/avc").colorFormats.contains(
@@ -91,7 +91,7 @@ object NumericVideoExporter {
             try {
                 for (index in 0 until totalFrames) {
                     val progress = index.toFloat() / (totalFrames - 1).coerceAtLeast(1)
-                    drawFrame(canvas, scaled, sourceRect, destination, paint, progress, speed, particles, zoom)
+                    drawFrame(canvas, scaled, sourceRect, destination, paint, progress, speed, particles, zoom, style)
                     val targetCanvas = inputSurface.lockCanvas(null)
                     try {
                         targetCanvas.drawColor(Color.BLACK)
@@ -131,7 +131,7 @@ object NumericVideoExporter {
 
     private fun drawFrame(
         canvas: Canvas, bitmap: Bitmap, src: Rect, dst: Rect, paint: Paint,
-        progress: Float, speed: Float, particles: Boolean, zoom: Boolean
+        progress: Float, speed: Float, particles: Boolean, zoom: Boolean, style: NumericArtStyle
     ) {
         canvas.drawColor(Color.rgb(7, 6, 14))
         val exponent = 1.7f - speed.coerceIn(0f, 1f) * 1.1f
@@ -147,33 +147,53 @@ object NumericVideoExporter {
         canvas.drawBitmap(bitmap, src, Rect(left, top, left + w, top + h), paint)
         canvas.restore()
 
-        // A moving violet scan beam makes the binary portrait visibly animate after reveal.
-        val scanY = (progress * (HEIGHT + 120f) - 60f)
+        val styleColor = Color.rgb(style.red, style.green, style.blue)
+        val scanY = progress * (HEIGHT + 120f) - 60f
         val scanPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(190, 135, 255)
-            alpha = 105
+            color = styleColor
+            alpha = 115
             strokeWidth = 2.2f
         }
         if (scanY in 0f..HEIGHT.toFloat()) {
             canvas.drawRect(0f, scanY - 9f, WIDTH.toFloat(), scanY + 9f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(105, 55, 180); alpha = 24 })
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = styleColor; alpha = 28 })
             canvas.drawLine(0f, scanY, WIDTH.toFloat(), scanY, scanPaint)
         }
 
-        // Small binary sparks drift independently over the still portrait.
-        val sparkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(195, 150, 255)
-            textSize = 11f
+        // Style-specific moving glyphs, rain, glitch bands and particles.
+        val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = styleColor
+            textSize = if (style.romantic) 17f else 12f
             typeface = android.graphics.Typeface.MONOSPACE
-            alpha = 185
+            alpha = 205
         }
-        val sparkCount = if (particles) 44 else 18
-        for (i in 0 until sparkCount) {
+        val effectCount = if (particles) 54 else 22
+        for (i in 0 until effectCount) {
+            val phase = (progress * (0.55f + (i % 5) * 0.13f) + i * 0.173f) % 1f
             val x = ((i * 83 + progress * (WIDTH * (0.35f + (i % 3) * 0.12f))) % WIDTH)
-            val y = ((i * 127 + HEIGHT - progress * (HEIGHT + 80f)) % HEIGHT)
+            val y = ((i * 127 + HEIGHT - phase * (HEIGHT + 90f)) % HEIGHT)
             if (y < clipBottom) {
-                if (i % 2 == 0) canvas.drawText(if (i % 4 == 0) "1" else "0", x, y, sparkPaint)
-                else canvas.drawCircle(x, y, if (i % 4 == 1) 2.2f else 1.1f, scanPaint)
+                when (style) {
+                    NumericArtStyle.MATRIX_RAIN, NumericArtStyle.ROSE_RAIN -> {
+                        glyphPaint.textSize = 13f
+                        canvas.drawText(style.glyphs[i % style.glyphs.length].toString(), x, y, glyphPaint)
+                    }
+                    NumericArtStyle.GLITCH_EFFECT -> {
+                        if (i % 3 == 0) canvas.drawRect(0f, y, WIDTH.toFloat(), y + 2f, scanPaint)
+                        canvas.drawText(style.glyphs[i % style.glyphs.length].toString(), x, y, glyphPaint)
+                    }
+                    NumericArtStyle.HEART_PARTICLES, NumericArtStyle.NEON_LOVE,
+                    NumericArtStyle.LOVE_GLOW, NumericArtStyle.BINARY_LOVE,
+                    NumericArtStyle.ROMANTIC_CINEMA -> {
+                        glyphPaint.textSize = 14f + (i % 3) * 3f
+                        canvas.drawText(style.glyphs[i % style.glyphs.length].toString(), x, y, glyphPaint)
+                    }
+                    NumericArtStyle.PARTICLE_FLOW -> canvas.drawCircle(x, y, 1.5f + (i % 3), scanPaint)
+                    else -> {
+                        glyphPaint.textSize = 11f
+                        canvas.drawText(style.glyphs[i % style.glyphs.length].toString(), x, y, glyphPaint)
+                    }
+                }
             }
         }
     }
