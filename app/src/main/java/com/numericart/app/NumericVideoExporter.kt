@@ -75,6 +75,7 @@ object NumericVideoExporter {
             encoderStarted = true
             muxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             val info = MediaCodec.BufferInfo()
+            val muxerState = MuxerState()
             val totalFrames = FPS * DURATION_SECONDS
             val frame = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
             val scaled = Bitmap.createScaledBitmap(source, WIDTH, HEIGHT, true)
@@ -94,22 +95,17 @@ object NumericVideoExporter {
                     writeYuv(frame, input, colorFormat)
                     val pts = index * 1_000_000L / FPS
                     encoder.queueInputBuffer(inputIndex, 0, input.position(), pts, 0)
-                    drain(encoder, muxer, info, false) { indexValue, started ->
-                        if (indexValue >= 0) trackIndex = indexValue
-                        muxerStarted = muxerStarted || started
-                    }
+                    drain(encoder, muxer, info, false, muxerState)
                 }
                 val eosIndex = encoder.dequeueInputBuffer(TIMEOUT_US)
                 check(eosIndex >= 0) { "Could not finish the video stream." }
                 encoder.queueInputBuffer(eosIndex, 0, 0, totalFrames * 1_000_000L / FPS, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                 var done = false
                 while (!done) {
-                    done = drain(encoder, muxer, info, true) { indexValue, started ->
-                        if (indexValue >= 0) trackIndex = indexValue
-                        muxerStarted = muxerStarted || started
-                    }
+                    done = drain(encoder, muxer, info, true, muxerState)
                 }
-                check(muxerStarted && trackIndex >= 0) { "The phone could not finalize the MP4 video." }
+                check(muxerState.started && muxerState.trackIndex >= 0) { "The phone could not finalize the MP4 video." }
+                muxerStarted = muxerState.started
             } finally {
                 if (scaled !== source && !scaled.isRecycled) scaled.recycle()
                 frame.recycle()
@@ -189,30 +185,29 @@ object NumericVideoExporter {
         }
     }
 
+    private data class MuxerState(var trackIndex: Int = -1, var started: Boolean = false)
+
     private fun drain(
-        encoder: MediaCodec, muxer: MediaMuxer, info: MediaCodec.BufferInfo, waitForEos: Boolean,
-        onState: (trackIndex: Int, muxerStarted: Boolean) -> Unit
+        encoder: MediaCodec, muxer: MediaMuxer, info: MediaCodec.BufferInfo,
+        waitForEos: Boolean, state: MuxerState
     ): Boolean {
-        var muxerStarted = false
-        var trackIndex = -1
         while (true) {
             when (val status = encoder.dequeueOutputBuffer(info, if (waitForEos) TIMEOUT_US else 0)) {
                 MediaCodec.INFO_TRY_AGAIN_LATER -> return false
                 MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                    check(trackIndex < 0) { "Video encoder changed format more than once." }
-                    trackIndex = muxer.addTrack(encoder.outputFormat)
+                    check(state.trackIndex < 0) { "Video encoder changed format more than once." }
+                    state.trackIndex = muxer.addTrack(encoder.outputFormat)
                     muxer.start()
-                    muxerStarted = true
-                    onState(trackIndex, muxerStarted)
+                    state.started = true
                 }
                 MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED -> Unit
                 else -> if (status >= 0) {
                     val encoded = encoder.getOutputBuffer(status)
                     if (info.size > 0 && encoded != null) {
-                        check(muxerStarted || trackIndex >= 0) { "Video output started before its format was ready." }
+                        check(state.started && state.trackIndex >= 0) { "Video output started before its format was ready." }
                         encoded.position(info.offset)
                         encoded.limit(info.offset + info.size)
-                        muxer.writeSampleData(trackIndex, encoded, info)
+                        muxer.writeSampleData(state.trackIndex, encoded, info)
                     }
                     val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                     encoder.releaseOutputBuffer(status, false)
