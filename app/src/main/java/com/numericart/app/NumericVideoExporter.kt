@@ -64,8 +64,8 @@ object NumericVideoExporter {
         val encoder = MediaCodec.createByCodecName(codecInfo.name)
         var inputSurface: android.view.Surface? = null
         var muxer: MediaMuxer? = null
-        var muxerStarted = false
         var encoderStarted = false
+        val muxerState = MuxerState()
         try {
             encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             inputSurface = encoder.createInputSurface()
@@ -74,7 +74,6 @@ object NumericVideoExporter {
             val activeMuxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             muxer = activeMuxer
             val info = MediaCodec.BufferInfo()
-            val muxerState = MuxerState()
             val totalFrames = FPS * DURATION_SECONDS
             val frame = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
             val fitScale = min(WIDTH.toFloat() / source.width, HEIGHT.toFloat() / source.height)
@@ -92,7 +91,7 @@ object NumericVideoExporter {
                 for (index in 0 until totalFrames) {
                     val progress = index.toFloat() / (totalFrames - 1).coerceAtLeast(1)
                     drawFrame(canvas, scaled, sourceRect, destination, paint, progress, speed, particles, zoom, style)
-                    val targetCanvas = inputSurface.lockCanvas(null)
+                    val targetCanvas = inputSurface.lockHardwareCanvas()
                     try {
                         targetCanvas.drawColor(Color.BLACK)
                         targetCanvas.drawBitmap(frame, 0f, 0f, paint)
@@ -114,7 +113,6 @@ object NumericVideoExporter {
                 check(muxerState.started && muxerState.trackIndex >= 0) {
                     "The phone could not finalize the MP4 video."
                 }
-                muxerStarted = true
             } finally {
                 if (scaled !== source && !scaled.isRecycled) scaled.recycle()
                 frame.recycle()
@@ -123,7 +121,7 @@ object NumericVideoExporter {
             if (encoderStarted) runCatching { encoder.stop() }
             runCatching { encoder.release() }
             runCatching { inputSurface?.release() }
-            if (muxerStarted) runCatching { muxer?.stop() }
+            if (muxerState.started) runCatching { muxer?.stop() }
             runCatching { muxer?.release() }
         }
         check(output.exists() && output.length() > 1024L) { "The MP4 file was not created correctly." }
