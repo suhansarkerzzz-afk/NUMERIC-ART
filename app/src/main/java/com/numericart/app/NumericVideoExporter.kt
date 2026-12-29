@@ -50,28 +50,25 @@ object NumericVideoExporter {
     private fun encode(source: Bitmap, output: File, speed: Float, particles: Boolean, zoom: Boolean) {
         val codecInfo = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull { info ->
             info.isEncoder && info.supportedTypes.any { it.equals("video/avc", true) } &&
-                info.getCapabilitiesForType("video/avc").colorFormats.any {
-                    it == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar ||
-                        it == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar
-                }
-        } ?: error("This phone does not expose a compatible H.264 video encoder.")
+                info.getCapabilitiesForType("video/avc").colorFormats.contains(
+                    MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface
+                )
+        } ?: error("This phone does not expose an H.264 surface video encoder.")
 
-        val colorFormat = codecInfo.getCapabilitiesForType("video/avc").colorFormats.first {
-            it == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar ||
-                it == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar
-        }
         val format = MediaFormat.createVideoFormat("video/avc", WIDTH, HEIGHT).apply {
-            setInteger(MediaFormat.KEY_COLOR_FORMAT, colorFormat)
+            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, 2_500_000)
             setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
         val encoder = MediaCodec.createByCodecName(codecInfo.name)
+        var inputSurface: android.view.Surface? = null
         var muxer: MediaMuxer? = null
         var muxerStarted = false
         var encoderStarted = false
         try {
             encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            inputSurface = encoder.createInputSurface()
             encoder.start()
             encoderStarted = true
             val activeMuxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
@@ -95,23 +92,29 @@ object NumericVideoExporter {
                 for (index in 0 until totalFrames) {
                     val progress = index.toFloat() / (totalFrames - 1).coerceAtLeast(1)
                     drawFrame(canvas, scaled, sourceRect, destination, paint, progress, speed, particles, zoom)
-                    val inputIndex = awaitInputBuffer(encoder, activeMuxer, info, muxerState)
-                    val input = encoder.getInputBuffer(inputIndex)
-                        ?: error("Video encoder did not provide an input buffer.")
-                    input.clear()
-                    writeYuv(frame, input, colorFormat)
-                    val pts = index * 1_000_000L / FPS
-                    encoder.queueInputBuffer(inputIndex, 0, input.position(), pts, 0)
+                    val targetCanvas = inputSurface.lockCanvas(null)
+                    try {
+                        targetCanvas.drawColor(Color.BLACK)
+                        targetCanvas.drawBitmap(frame, 0f, 0f, paint)
+                    } finally {
+                        inputSurface.unlockCanvasAndPost(targetCanvas)
+                    }
                     drain(encoder, activeMuxer, info, false, muxerState)
+                    val nextFrameAt = (index + 1) * 1_000L / FPS
+                    val remaining = nextFrameAt - (index * 1_000L / FPS)
+                    if (remaining > 0) SystemClock.sleep(remaining)
                 }
-                val eosIndex = awaitInputBuffer(encoder, activeMuxer, info, muxerState)
-                encoder.queueInputBuffer(eosIndex, 0, 0, totalFrames * 1_000_000L / FPS, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                encoder.signalEndOfInputStream()
                 var done = false
-                while (!done) {
+                val deadline = SystemClock.elapsedRealtime() + 30_000L
+                while (!done && SystemClock.elapsedRealtime() < deadline) {
                     done = drain(encoder, activeMuxer, info, true, muxerState)
                 }
-                check(muxerState.started && muxerState.trackIndex >= 0) { "The phone could not finalize the MP4 video." }
-                muxerStarted = muxerState.started
+                check(done) { "The H.264 encoder did not finish the MP4 video in time." }
+                check(muxerState.started && muxerState.trackIndex >= 0) {
+                    "The phone could not finalize the MP4 video."
+                }
+                muxerStarted = true
             } finally {
                 if (scaled !== source && !scaled.isRecycled) scaled.recycle()
                 frame.recycle()
@@ -119,6 +122,7 @@ object NumericVideoExporter {
         } finally {
             if (encoderStarted) runCatching { encoder.stop() }
             runCatching { encoder.release() }
+            runCatching { inputSurface?.release() }
             if (muxerStarted) runCatching { muxer?.stop() }
             runCatching { muxer?.release() }
         }
@@ -152,59 +156,7 @@ object NumericVideoExporter {
         }
     }
 
-    private fun writeYuv(bitmap: Bitmap, buffer: ByteBuffer, colorFormat: Int) {
-        val width = bitmap.width
-        val height = bitmap.height
-        val pixels = IntArray(width * height)
-        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-        val frameSize = width * height
-        val planar = colorFormat == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar
-        val ySize = frameSize
-        val chromaSize = frameSize / 4
-        val uOffset = ySize
-        val vOffset = if (planar) ySize + chromaSize else ySize + 1
-        for (row in 0 until height) {
-            for (col in 0 until width) {
-                val color = pixels[row * width + col]
-                val r = Color.red(color)
-                val g = Color.green(color)
-                val b = Color.blue(color)
-                val y = (((66 * r + 129 * g + 25 * b + 128) shr 8) + 16).coerceIn(0, 255)
-                buffer.put(y.toByte())
-                if (row % 2 == 0 && col % 2 == 0) {
-                    val u = (((-38 * r - 74 * g + 112 * b + 128) shr 8) + 128).coerceIn(0, 255)
-                    val v = (((112 * r - 94 * g - 18 * b + 128) shr 8) + 128).coerceIn(0, 255)
-                    val chromaIndex = (row / 2) * (width / 2) + col / 2
-                    if (planar) {
-                        buffer.put(uOffset + chromaIndex, u.toByte())
-                        buffer.put(vOffset + chromaIndex, v.toByte())
-                    } else {
-                        buffer.put(uOffset + chromaIndex * 2, u.toByte())
-                        buffer.put(uOffset + chromaIndex * 2 + 1, v.toByte())
-                    }
-                }
-            }
-        }
-        if (planar) {
-            buffer.position(frameSize + chromaSize * 2)
-        } else {
-            buffer.position(frameSize + chromaSize * 2)
-        }
-    }
-
     private data class MuxerState(var trackIndex: Int = -1, var started: Boolean = false)
-
-    private fun awaitInputBuffer(
-        encoder: MediaCodec, muxer: MediaMuxer, info: MediaCodec.BufferInfo, state: MuxerState
-    ): Int {
-        val deadline = SystemClock.elapsedRealtime() + 15_000L
-        while (SystemClock.elapsedRealtime() < deadline) {
-            val index = encoder.dequeueInputBuffer(TIMEOUT_US)
-            if (index >= 0) return index
-            drain(encoder, muxer, info, false, state)
-        }
-        error("Video encoder timed out while preparing a frame. Please try again.")
-    }
 
     private fun drain(
         encoder: MediaCodec, muxer: MediaMuxer, info: MediaCodec.BufferInfo,
