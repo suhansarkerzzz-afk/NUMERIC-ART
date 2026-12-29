@@ -56,9 +56,9 @@ function play(){cancelAnimationFrame(raf);started=performance.now();raf=requestA
 image.onload=prepare;
 document.getElementById('play').onclick=play;
 document.getElementById('record').onclick=async()=>{if(!canvas.captureStream||!window.MediaRecorder){document.getElementById('status').textContent='Video recording is not supported in this browser. Try a recent Chrome or Edge.';return;}
-play();const stream=canvas.captureStream(30);let mime='video/webm;codecs=vp9';if(!MediaRecorder.isTypeSupported(mime))mime='video/webm';const chunks=[];let recorder;
-try{recorder=new MediaRecorder(stream,{mimeType:mime});}catch(e){document.getElementById('status').textContent='This browser cannot record the animation.';return;}
-recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='numeric-art-animation.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);stream.getTracks().forEach(track=>track.stop());document.getElementById('status').textContent='Video saved. Browser output: '+recorder.mimeType;};
+play();const stream=canvas.captureStream(30);const mime=['video/webm;codecs=vp9','video/webm','video/mp4'].find(type=>MediaRecorder.isTypeSupported(type));if(!mime){stream.getTracks().forEach(track=>track.stop());document.getElementById('status').textContent='This browser cannot encode a downloadable video.';return;}const chunks=[];let recorder;
+try{recorder=new MediaRecorder(stream,{mimeType:mime});}catch(e){stream.getTracks().forEach(track=>track.stop());document.getElementById('status').textContent='This browser cannot record the animation.';return;}
+recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='numeric-art-animation.'+(recorder.mimeType.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);stream.getTracks().forEach(track=>track.stop());document.getElementById('status').textContent='Video saved. Browser output: '+recorder.mimeType;};
 document.getElementById('status').textContent='Recording animation…';recorder.start();setTimeout(()=>{if(recorder.state==='recording')recorder.stop();},4500);};
 </script></body></html>
         """.trimIndent()
