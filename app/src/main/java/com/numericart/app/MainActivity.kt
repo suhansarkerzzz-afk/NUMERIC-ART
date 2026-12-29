@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -195,7 +196,7 @@ private fun NumericArtApp() {
                 }
                 renderError?.let { Text(it, color = Color(0xFFFF8A9A), fontSize = 11.sp, modifier = Modifier.padding(top = 7.dp)) }
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = { picker.launch(ActivityResultContracts.PickVisualMedia.ImageOnly) }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(17.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                Button(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(17.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
                     Icon(Icons.Default.AddPhotoAlternate, null)
                     Spacer(Modifier.width(10.dp))
                     Column(horizontalAlignment = Alignment.Start) {
