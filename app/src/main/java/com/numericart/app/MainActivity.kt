@@ -75,6 +75,30 @@ private fun NumericArtApp() {
     var particles by remember { mutableStateOf(true) }
     var zoom by remember { mutableStateOf(true) }
     var showSettings by remember { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
+    var saveMessage by remember { mutableStateOf<String?>(null) }
+    var showSaved by remember { mutableStateOf(false) }
+    var savedFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+    val performSave: () -> Unit = {
+        val bitmapToSave = numericPortrait
+        if (bitmapToSave != null && !isSaving) {
+            scope.launch {
+                isSaving = true
+                saveMessage = null
+                try {
+                    saveMessage = withContext(Dispatchers.IO) { PortraitStorage.save(context, bitmapToSave) }
+                    savedFiles = withContext(Dispatchers.IO) { PortraitStorage.listSaved(context) }
+                } catch (error: Exception) {
+                    saveMessage = error.message ?: "Download failed. Please try again."
+                } finally {
+                    isSaving = false
+                }
+            }
+        }
+    }
+    val savePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) performSave() else saveMessage = "Storage permission is required to download on this Android version."
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { selectedUri ->
         if (selectedUri != null) {
             photo = selectedUri
