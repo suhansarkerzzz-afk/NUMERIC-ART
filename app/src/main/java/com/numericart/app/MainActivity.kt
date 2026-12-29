@@ -158,7 +158,7 @@ private fun NumericArtApp() {
             AlertDialog(
                 onDismissRequest = { showSettings = false },
                 title = { Text("Animation settings") },
-                text = { Text("Adjust speed, number density, particle effects and cinematic zoom on the main screen. MP4 export is not available yet.") },
+                text = { Text("Adjust speed, number density, particle effects and cinematic zoom. Export MP4 videos or self-contained HTML website animations from your generated portrait.") },
                 confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Done") } },
                 containerColor = Panel,
                 titleContentColor = Color.White,
